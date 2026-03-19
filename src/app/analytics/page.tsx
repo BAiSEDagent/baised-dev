@@ -34,7 +34,7 @@ function StatCard({
   sub?: string;
 }) {
   return (
-    <div className="border border-[#1a2a3a] bg-[#0a0c12] p-4">
+    <div className="border border-[#1a2a3a] bg-bg-2 p-4">
       <p className="font-mono text-[10px] text-[#787878] uppercase tracking-wider">
         {label}
       </p>
@@ -83,7 +83,7 @@ export default async function AnalyticsPage() {
   const updatedAt = new Date().toUTCString();
 
   return (
-    <div className="min-h-screen bg-[#050508] p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-bg-1 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-[1100px]">
 
         {/* Nav */}

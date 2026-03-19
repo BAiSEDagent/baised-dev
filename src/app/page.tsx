@@ -25,15 +25,40 @@ interface IntelItem {
   category: string;
 }
 
+function normalizeIntelPayload(payload: unknown): IntelItem['intelPayload'] {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return {};
+  }
+
+  const candidate = payload as Record<string, unknown>;
+  return {
+    type: typeof candidate.type === 'string' ? candidate.type : undefined,
+    title: typeof candidate.title === 'string' ? candidate.title : undefined,
+    body: typeof candidate.body === 'string' ? candidate.body : undefined,
+  };
+}
+
 async function fetchIntelFeed(): Promise<IntelItem[]> {
+  if (!process.env.DATABASE_URL) {
+    return [];
+  }
+
   try {
     const posts = await prisma.intelPost.findMany({
       where: { status: "published" },
       orderBy: { timestamp: "desc" },
       take: 20,
     });
-    return posts as unknown as IntelItem[];
-  } catch {
+
+    return posts.map((post) => ({
+      id: post.id,
+      timestamp: post.timestamp,
+      blockHeight: post.blockHeight,
+      intelPayload: normalizeIntelPayload(post.intelPayload),
+      category: post.category,
+    }));
+  } catch (error) {
+    console.error('[command-deck] failed to load intel feed', error);
     return [];
   }
 }
@@ -89,7 +114,7 @@ export default async function CommandDeck() {
   ]);
 
   return (
-    <div className="min-h-screen bg-[#050508] flex items-start justify-center p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-bg-1 flex items-start justify-center p-4 sm:p-6 lg:p-8">
       <div className="w-full max-w-[1100px] mt-4 sm:mt-8">
 
         {/* ── Top Nav ── */}
@@ -113,7 +138,7 @@ export default async function CommandDeck() {
           </div>
         </nav>
 
-        <div className="deck-frame w-full bg-[#0a0c12]">
+        <div className="deck-frame w-full bg-bg-2">
         {/* Main Grid: 2/3 left + 1/3 right */}
         <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr]">
           {/* ═══ LEFT COLUMN ═══ */}
