@@ -15,12 +15,10 @@ async function getDb() {
 }
 
 // SECURITY: Extract client IP — prefer Vercel's trusted header over spoofable X-Forwarded-For
-function getClientIp(): string {
-  const h = headers();
-  // x-vercel-forwarded-for is set by Vercel edge and cannot be spoofed by clients
+async function getClientIp(): Promise<string> {
+  const h = await headers();
   return (
     h.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
-    h.get('x-forwarded-for')?.split(',')[0]?.trim() ||
     h.get('x-real-ip') ||
     'unknown'
   );
@@ -61,7 +59,7 @@ export async function POST(req: Request) {
   }
 
   // SECURITY: Rate limiting — 10 requests per minute per IP
-  const ip = getClientIp();
+  const ip = await getClientIp();
   const rateResult = checkRateLimit(ip);
   if (!rateResult.allowed) {
     return NextResponse.json(

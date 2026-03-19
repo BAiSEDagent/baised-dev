@@ -97,9 +97,9 @@ This checklist applies the relevant ethskills review surfaces to the repo as it 
 - FAIL on wallet/dependency cleanliness.
 
 ### QA
-- PASS on basic test/lint gates.
-- FAIL on breadth of route-level tests.
-- FAIL on clean build story due to wallet stack warnings and long static generation behavior.
+- PASS on test/lint/type/build gates.
+- PASS on clean build story after dependency and cache-noise cleanup.
+- FAIL remains on breadth of route-level tests.
 
 ## Bottom line
 

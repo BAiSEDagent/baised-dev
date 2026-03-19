@@ -107,7 +107,7 @@ async function fetchBaseDexVolume(): Promise<string> {
 
 async function fetchBaseFees(): Promise<string> {
   const res = await fetch("https://api.llama.fi/overview/fees/Base", {
-    next: { revalidate: 300 },
+    cache: 'no-store',
   });
   if (!res.ok) return "$—";
   const data = await res.json();

@@ -140,17 +140,18 @@ These issues are now patched on `audit/hardening-pass`.
 |---|---:|---:|
 | Payment enforcement | 1/10 | 7/10 |
 | Secret hygiene | 2/10 | 7/10 |
-| Abuse prevention | 4/10 | 7/10 |
-| Browser security | 4/10 | 7/10 |
-| Overall | 6.0/10 | 7.6/10 |
+| Abuse prevention | 4/10 | 8/10 |
+| Browser security | 4/10 | 8/10 |
+| Dependency hygiene | 3/10 | 8/10 |
+| Overall | 6.0/10 | 8.3/10 |
 
 ## Remaining Work Before Public Review
 
 1. Rotate the leaked Dune key.
 2. Set `DUNE_API_KEY` in hosting.
 3. Validate CSP against live wallet/miniapp behavior on staging.
-4. Consider removing public RPC fallbacks in production paths.
-5. Clean up hardcoded dark theme usage if design review time permits.
+4. Eliminate the remaining moderate Next.js advisory only when you are ready to move to Next 16.x and absorb breaking changes.
+5. Continue semantic-theme cleanup across the remaining pages if you want a stricter ethskills frontend-ux pass.
 6. Add route-level tests for analytics payment verification and identifier extraction.
 
 ## Rollback

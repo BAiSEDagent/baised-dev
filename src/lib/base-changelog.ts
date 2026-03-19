@@ -21,7 +21,7 @@ export interface ChangelogEntry {
 export async function fetchBaseChangelog(): Promise<ChangelogEntry[]> {
   try {
     const res = await fetch('https://api.llama.fi/protocols', {
-      next: { revalidate: 900 }, // 15 min cache
+      cache: 'no-store',
     });
 
     if (!res.ok) return [];
@@ -89,7 +89,7 @@ async function fetchProtocolBaseData(slug: string): Promise<{
   const empty = { baseTvl: 0, change24h: 0, sparkline: [] };
   try {
     const res = await fetch(`https://api.llama.fi/protocol/${slug}`, {
-      next: { revalidate: 900 },
+      cache: 'no-store',
     });
     if (!res.ok) return empty;
 
