@@ -1,15 +1,12 @@
 import { createPublicClient, http, type Hash, type Address, getAddress } from 'viem';
 import { base } from 'viem/chains';
 
-// Base Mainnet USDC (Circle)
 const USDC_ADDRESS = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' as const;
 const USDC_DECIMALS = 6;
 
-// x402 payment configuration
 export const X402_CONFIG = {
-  payee: '0x7458B08E13bBC390cD2CF6a8cE8980e4954E13b8' as Address, // baisedagent.base.eth
-  /** Minimum payment in USDC atomic units (1e6 = 1 USDC). 0.01 USDC = 10000 */
-  minAmount: BigInt(10000), // 0.01 USDC
+  payee: '0x7458B08E13bBC390cD2CF6a8cE8980e4954E13b8' as Address,
+  minAmount: BigInt(10000),
   asset: `eip155:8453/erc20:${USDC_ADDRESS}`,
   network: 'base',
 } as const;
@@ -22,15 +19,34 @@ const client = createPublicClient({
 export interface PaymentVerification {
   valid: boolean;
   payer: Address;
-  amount: string; // wei string
+  amount: string;
   blockNumber: number;
   error?: string;
 }
 
+function isTxHash(value: string | null): value is Hash {
+  return !!value && /^0x[a-fA-F0-9]{64}$/.test(value);
+}
+
 /**
- * Verify a USDC transfer on Base to the configured payee.
- * Returns payer address, amount, and block if valid.
+ * Accept only a raw transaction hash from supported payment headers.
+ * This intentionally rejects opaque header blobs until full x402 proof verification is implemented.
  */
+export function extractPaymentTxHash(req: Request): Hash | null {
+  const candidates = [
+    req.headers.get('x-payment-txhash'),
+    req.headers.get('x-payment-tx-hash'),
+    req.headers.get('x-payment'),
+    req.headers.get('payment'),
+  ];
+
+  for (const candidate of candidates) {
+    if (isTxHash(candidate)) return candidate;
+  }
+
+  return null;
+}
+
 export async function verifyPayment(txHash: Hash): Promise<PaymentVerification> {
   const fail = (error: string): PaymentVerification => ({
     valid: false,
@@ -47,12 +63,10 @@ export async function verifyPayment(txHash: Hash): Promise<PaymentVerification> 
       return fail('Transaction not found or reverted');
     }
 
-    // Find USDC Transfer log to our payee
-    const transferLog = receipt.logs.find((log) => {
+    const transferLog = receipt.logs.find(log => {
       if (log.address.toLowerCase() !== USDC_ADDRESS.toLowerCase()) return false;
       if (log.topics.length < 3) return false;
 
-      // topics[2] is the `to` address (padded to 32 bytes)
       const toAddress = '0x' + (log.topics[2]?.slice(26) || '');
       return toAddress.toLowerCase() === X402_CONFIG.payee.toLowerCase();
     });
@@ -61,7 +75,6 @@ export async function verifyPayment(txHash: Hash): Promise<PaymentVerification> 
       return fail('No USDC transfer to payee found in transaction');
     }
 
-    // Decode the transfer
     const from = getAddress('0x' + (transferLog.topics[1]?.slice(26) || ''));
     const value = BigInt(transferLog.data);
 
@@ -80,9 +93,6 @@ export async function verifyPayment(txHash: Hash): Promise<PaymentVerification> 
   }
 }
 
-/**
- * Generate x402 challenge headers for 402 responses.
- */
 export function paymentRequiredHeaders(): Record<string, string> {
   return {
     'X-Payment-Address': X402_CONFIG.payee,
@@ -90,5 +100,6 @@ export function paymentRequiredHeaders(): Record<string, string> {
     'X-Payment-Asset': X402_CONFIG.asset,
     'X-Payment-Network': X402_CONFIG.network,
     'X-Payment-Decimals': String(USDC_DECIMALS),
+    'X-Payment-Verification': 'tx-hash',
   };
 }

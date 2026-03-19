@@ -1,6 +1,6 @@
 /**
- * Simple in-memory rate limiter for Edge functions
- * IP-based, sliding window, 10 requests per minute
+ * Simple in-memory rate limiter for API functions.
+ * Best-effort only — durable/shared rate limiting should live outside the process.
  */
 
 interface RateLimitEntry {
@@ -18,9 +18,9 @@ const cache = new Map<string, RateLimitEntry>();
 const WINDOW_MS = 60000; // 1 minute
 const MAX_REQUESTS = 10;
 
-// H-1: Periodic cleanup to prevent unbounded memory growth
 let lastCleanup = Date.now();
-const CLEANUP_INTERVAL_MS = 60000; // Clean every 60s
+let lastTimestampCleanup = Date.now();
+const CLEANUP_INTERVAL_MS = 60000;
 
 function cleanupExpired() {
   const now = Date.now();
@@ -40,7 +40,6 @@ export function checkRateLimit(identifier: string): RateLimitResult {
   const now = Date.now();
   const entry = cache.get(identifier);
 
-  // Clean up expired entry for this identifier
   if (entry && now > entry.resetAt) {
     cache.delete(identifier);
   }
@@ -63,14 +62,70 @@ export function checkRateLimit(identifier: string): RateLimitResult {
   return { allowed: true, remaining: MAX_REQUESTS - current.count, retryAfterSeconds: null };
 }
 
-// Backward compatibility alias
 export const rateLimit = checkRateLimit;
 
+function firstHeaderValue(value: string | null): string | null {
+  if (!value) return null;
+  const first = value.split(',')[0]?.trim();
+  return first || null;
+}
+
+/**
+ * Prefer trusted platform headers over user-controlled forwarding headers.
+ * Do not use x-forwarded-for unless your edge explicitly sanitizes it.
+ */
 export function getRateLimitIdentifier(req: Request): string {
-  // Use x-forwarded-for if behind proxy, fallback to x-real-ip
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) {
-    return forwarded.split(',')[0].trim();
+  const vercelForwardedFor = firstHeaderValue(req.headers.get('x-vercel-forwarded-for'));
+  if (vercelForwardedFor) return vercelForwardedFor;
+
+  const realIp = firstHeaderValue(req.headers.get('x-real-ip'));
+  if (realIp) return realIp;
+
+  const cfConnectingIp = firstHeaderValue(req.headers.get('cf-connecting-ip'));
+  if (cfConnectingIp) return cfConnectingIp;
+
+  return 'unknown';
+}
+
+export function clampPositiveInt(
+  value: string | null,
+  fallback: number,
+  max: number,
+  min = 1
+): number {
+  if (!value) return fallback;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed)) return fallback;
+  return Math.min(Math.max(parsed, min), max);
+}
+
+const timestampCache = new Map<string, number>();
+
+export function checkCooldown(identifier: string, cooldownMs: number): {
+  allowed: boolean;
+  retryAfterSeconds: number | null;
+} {
+  cleanupTimestampCache(cooldownMs);
+
+  const now = Date.now();
+  const lastRequest = timestampCache.get(identifier) || 0;
+  if (now - lastRequest < cooldownMs) {
+    const retryAfter = Math.ceil((cooldownMs - (now - lastRequest)) / 1000);
+    return { allowed: false, retryAfterSeconds: retryAfter };
   }
-  return req.headers.get('x-real-ip') || 'unknown';
+
+  timestampCache.set(identifier, now);
+  return { allowed: true, retryAfterSeconds: null };
+}
+
+function cleanupTimestampCache(cooldownMs: number) {
+  const now = Date.now();
+  if (now - lastTimestampCleanup < CLEANUP_INTERVAL_MS) return;
+  lastTimestampCleanup = now;
+
+  timestampCache.forEach((timestamp, key) => {
+    if (now - timestamp > cooldownMs) {
+      timestampCache.delete(key);
+    }
+  });
 }

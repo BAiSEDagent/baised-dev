@@ -1,26 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAddress } from 'viem';
-import { checkRateLimit, getRateLimitIdentifier } from '@/lib/rate-limit';
+import { checkCooldown, checkRateLimit, getRateLimitIdentifier } from '@/lib/rate-limit';
 
-const FAUCET_RATE_LIMIT = new Map<string, number>();
 const FAUCET_COOLDOWN_MS = 60000;
 
 export async function POST(req: NextRequest) {
   const identifier = getRateLimitIdentifier(req);
 
-  const lastRequest = FAUCET_RATE_LIMIT.get(identifier) || 0;
-  const now = Date.now();
-  if (now - lastRequest < FAUCET_COOLDOWN_MS) {
-    const retryAfter = Math.ceil((FAUCET_COOLDOWN_MS - (now - lastRequest)) / 1000);
+  const cooldown = checkCooldown(identifier, FAUCET_COOLDOWN_MS);
+  if (!cooldown.allowed) {
     return NextResponse.json(
-      { error: `Faucet cooldown. Try again in ${retryAfter}s.` },
-      { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+      { error: `Faucet cooldown. Try again in ${cooldown.retryAfterSeconds}s.` },
+      { status: 429, headers: { 'Retry-After': String(cooldown.retryAfterSeconds) } }
     );
   }
 
   const rateLimitResult = checkRateLimit(identifier);
   if (!rateLimitResult.allowed) {
-    return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 });
+    return NextResponse.json(
+      { error: 'Rate limit exceeded' },
+      { status: 429, headers: { 'Retry-After': String(rateLimitResult.retryAfterSeconds || 60) } }
+    );
   }
 
   const apiKeyId = process.env.CDP_API_KEY_ID;
@@ -51,8 +51,6 @@ export async function POST(req: NextRequest) {
       network: 'base-sepolia',
       token: selectedToken,
     });
-
-    FAUCET_RATE_LIMIT.set(identifier, now);
 
     return NextResponse.json({
       success: true,

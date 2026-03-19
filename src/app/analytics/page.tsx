@@ -486,7 +486,7 @@ export default async function AnalyticsPage() {
               CURL EXAMPLE
             </p>
             <div className="bg-[#050508] border border-[#1a2a3a] p-3 overflow-x-auto">
-              <pre className="font-mono text-[11px] text-[#0052FF] whitespace-pre">{`curl -H "x-payment: <base64-encoded-payment>" \\
+              <pre className="font-mono text-[11px] text-[#0052FF] whitespace-pre">{`curl -H "X-Payment-TxHash: 0x<settled_payment_tx_hash>" \\
      https://baised.dev/api/analytics`}</pre>
             </div>
           </div>

@@ -86,7 +86,7 @@ npm run dev
 ## Tests
 
 ```bash
-npm test           # Run all 26 tests
+npm test           # Run the Vitest suite
 npm test -- --ui   # Vitest UI
 ```
 
@@ -97,6 +97,7 @@ npm test -- --ui   # Vitest UI
 | `BASE_RPC_URL` | Coinbase CDP RPC endpoint (Base Mainnet) |
 | `BASE_SEPOLIA_RPC_URL` | Coinbase CDP RPC endpoint (Base Sepolia) |
 | `NEXT_PUBLIC_CDP_CLIENT_API_KEY` | CDP Client API Key (public, for OnchainKit) |
+| `DUNE_API_KEY` | Dune API key for analytics queries |
 | `DATABASE_URL` | Neon Postgres connection string |
 | `BAISED_AGENT_SECRET` | API authentication secret |
 

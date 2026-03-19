@@ -1,17 +1,22 @@
-const DUNE_API_KEY = "ounvRuHOyojtSpSEpXTANvZwtSBHdHZN";
-const BASE_URL = "https://api.dune.com/api/v1/query";
+const DUNE_API_KEY = process.env.DUNE_API_KEY || '';
+const BASE_URL = 'https://api.dune.com/api/v1/query';
+
+function duneHeaders(): HeadersInit {
+  if (!DUNE_API_KEY) {
+    throw new Error('DUNE_API_KEY is not configured');
+  }
+
+  return { 'X-DUNE-API-KEY': DUNE_API_KEY };
+}
 
 async function fetchDuneQuery<T>(queryId: number): Promise<T[] | null> {
   try {
     const signal = AbortSignal.timeout(10_000);
-    const res = await fetch(
-      `${BASE_URL}/${queryId}/results?limit=200`,
-      {
-        headers: { "X-DUNE-API-KEY": DUNE_API_KEY },
-        signal,
-        next: { revalidate: 3600 },
-      }
-    );
+    const res = await fetch(`${BASE_URL}/${queryId}/results?limit=200`, {
+      headers: duneHeaders(),
+      signal,
+      next: { revalidate: 3600 },
+    });
     if (!res.ok) return null;
     const json = await res.json();
     return json?.result?.rows ?? null;
@@ -80,14 +85,11 @@ export interface CrossChainDexData {
 export async function fetchCrossChainDex(): Promise<CrossChainDexData | null> {
   try {
     const signal = AbortSignal.timeout(10_000);
-    const res = await fetch(
-      `${BASE_URL}/6767495/results?limit=500`,
-      {
-        headers: { "X-DUNE-API-KEY": DUNE_API_KEY },
-        signal,
-        next: { revalidate: 3600 },
-      }
-    );
+    const res = await fetch(`${BASE_URL}/6767495/results?limit=500`, {
+      headers: duneHeaders(),
+      signal,
+      next: { revalidate: 3600 },
+    });
     if (!res.ok) return null;
     const json = await res.json();
     const rows: CrossChainDexRow[] = json?.result?.rows ?? [];
@@ -95,10 +97,10 @@ export async function fetchCrossChainDex(): Promise<CrossChainDexData | null> {
     const grouped: CrossChainDexData = { base: [], ethereum: [], arbitrum: [], optimism: [] };
     for (const row of rows) {
       const chain = row.blockchain?.toLowerCase();
-      if (chain === "base") grouped.base.push(row);
-      else if (chain === "ethereum") grouped.ethereum.push(row);
-      else if (chain === "arbitrum") grouped.arbitrum.push(row);
-      else if (chain === "optimism") grouped.optimism.push(row);
+      if (chain === 'base') grouped.base.push(row);
+      else if (chain === 'ethereum') grouped.ethereum.push(row);
+      else if (chain === 'arbitrum') grouped.arbitrum.push(row);
+      else if (chain === 'optimism') grouped.optimism.push(row);
     }
     return grouped;
   } catch {
@@ -115,14 +117,11 @@ export interface ContractDeploymentRow {
 export async function fetchContractDeployments(): Promise<ContractDeploymentRow[] | null> {
   try {
     const signal = AbortSignal.timeout(10_000);
-    const res = await fetch(
-      `${BASE_URL}/6767494/results?limit=200`,
-      {
-        headers: { "X-DUNE-API-KEY": DUNE_API_KEY },
-        signal,
-        next: { revalidate: 3600 },
-      }
-    );
+    const res = await fetch(`${BASE_URL}/6767494/results?limit=200`, {
+      headers: duneHeaders(),
+      signal,
+      next: { revalidate: 3600 },
+    });
     if (!res.ok) return null;
     const json = await res.json();
     return json?.result?.rows ?? null;
@@ -131,18 +130,13 @@ export async function fetchContractDeployments(): Promise<ContractDeploymentRow[
   }
 }
 
-export function formatCompact(
-  n: number | null | undefined,
-  prefix = ""
-): string {
-  if (n == null) return "—";
+export function formatCompact(n: number | null | undefined, prefix = ''): string {
+  if (n == null) return '—';
   if (n >= 1e9) return `${prefix}${(n / 1e9).toFixed(1)}B`;
   if (n >= 1e6) return `${prefix}${(n / 1e6).toFixed(1)}M`;
   if (n >= 1e3) return `${prefix}${Math.round(n / 1000)}k`;
   return `${prefix}${n.toLocaleString()}`;
 }
-
-// ── Agent Activity Queries ──────────────────────────────────────────────────
 
 export interface ERC8004Row {
   day: string;
@@ -194,8 +188,6 @@ export async function fetchAgentLeaderboard(): Promise<AgentLeaderboardRow[] | n
 export async function fetchAgenticPulse(): Promise<AgenticPulseRow[] | null> {
   return fetchDuneQuery<AgenticPulseRow>(6768008);
 }
-
-// ── Clanker + Virtuals Protocol Queries ─────────────────────────────────────
 
 export interface ClankerLeaderboardRow {
   platform: string;
